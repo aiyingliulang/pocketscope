@@ -103,7 +103,9 @@ try:
     locate(("Alert saved. Manage it in Alerts.",))
     tap("Alerts")
     locate(("WATCHING",))
-    (EVIDENCE / "jobs-after-save.txt").write_bytes(adb("shell", "dumpsys", "jobscheduler", PKG))
+    jobs = adb("shell", "dumpsys", "jobscheduler", PKG).decode()
+    (EVIDENCE / "jobs-after-save.txt").write_text(jobs)
+    assert any(PKG in line and "SystemJobService" in line for line in jobs.splitlines()), "WorkManager job is missing"
     MARKER.write_text("120")
     tap("Check prices now")
     locate(("TRIGGERED",))

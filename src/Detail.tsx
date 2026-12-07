@@ -3,7 +3,7 @@ import { BackHandler, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Line, Polyline } from 'react-native-svg';
 import { dollars, getChart, getDetail, type Coin } from './api';
 import { saveAlert } from './alerts';
-import { Button, Card, Change, CoinIcon, color, Credit, ui } from './ui';
+import { Button, Card, Change, CoinIcon, color, ui } from './ui';
 
 export function Detail({ coin, close, watchable, watched, toggleWatch, onAlertSaved }: {
   coin: Coin; close: () => void; watchable: boolean; watched: boolean;
@@ -53,7 +53,7 @@ export function Detail({ coin, close, watchable, watched, toggleWatch, onAlertSa
   }
 
   return <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-    <View style={ui.row}><Button label="‹ Markets" secondary onPress={close} /><View style={ui.grow} /><Credit /></View>
+    <View style={ui.row}><Button label="‹ Back" secondary onPress={close} /></View>
     <View style={ui.row}>
       <CoinIcon coin={coin} />
       <View style={ui.grow}><Text style={ui.title}>{coin.name}</Text><Text style={ui.label}>{coin.symbol.toUpperCase()} / USD</Text></View>

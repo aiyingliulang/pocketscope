@@ -10,6 +10,14 @@ PocketScope is a native Android market companion for the Long Tail Seeker Mobile
 - Connect a compatible Android wallet using Mobile Wallet Adapter on Solana devnet. Approve **Sign message** in the wallet. PocketScope verifies the returned bytes with Ed25519 against the displayed address. Signing is off-chain and needs no SOL.
 - Save tokens to a local watchlist scoped to the connected Solana address. The app labels a saved quote when the asset falls outside the latest market list.
 
+## How CoinGecko API is used
+
+Markets and Movers use CoinGecko market caps and 24-hour changes. Token details combine CoinGecko’s coin data and one-day price series. Alerts query timestamped USD prices in batches through the same proxy. The app links **Data by CoinGecko** to CoinGecko.
+
+## How Solana Mobile is used
+
+The app uses the official template’s Mobile Wallet Adapter provider. The wallet authorizes a Solana devnet session, the app displays the selected account, and the wallet signs a message that the app independently verifies with Ed25519. The selected address identifies the local watchlist.
+
 ## Configure a proxy
 
 Node.js 22 or newer. The proxy has no npm runtime dependencies.

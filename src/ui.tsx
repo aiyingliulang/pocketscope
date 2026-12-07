@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { percent, tokenImage, type Coin } from './api';
 
 export const color = {
@@ -60,5 +60,6 @@ export function Spinner() {
 }
 
 export function Credit() {
-  return <Text style={[ui.muted, { color: color.mint }]}>Data by CoinGecko</Text>;
+  return <Text accessibilityRole="link" style={[ui.muted, { color: color.mint }]}
+    onPress={() => { void Linking.openURL('https://www.coingecko.com').catch(() => undefined); }}>Data by CoinGecko</Text>;
 }
