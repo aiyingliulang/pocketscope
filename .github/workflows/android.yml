@@ -42,7 +42,9 @@ jobs:
           java-version: 17
       - uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          cmdline-tools-version: "17093898"
+          log-accepted-android-sdk-licenses: false
+          packages: platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;27.1.12297006 cmake;3.22.1
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
       - run: npm run typecheck
@@ -55,7 +57,7 @@ jobs:
           sed -i '/^plugins { id("org.gradle.toolchains.foojay-resolver-convention")/d' node_modules/@react-native/gradle-plugin/settings.gradle.kts
       - name: Build self-contained Android APK
         working-directory: android
-        run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+        run: ./gradlew :app:assembleRelease --no-daemon --console=plain --stacktrace -PreactNativeArchitectures=arm64-v8a,x86_64
       - name: Verify package and signature
         run: |
           set -euo pipefail
