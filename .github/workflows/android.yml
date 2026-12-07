@@ -49,6 +49,10 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npx expo prebuild --platform android --no-install --clean
+      - name: Use the installed JDK for React Native's Gradle build
+        run: |
+          # All React Native plugin toolchains use the matching JDK 17 installed above.
+          sed -i '/^plugins { id("org.gradle.toolchains.foojay-resolver-convention")/d' node_modules/@react-native/gradle-plugin/settings.gradle.kts
       - name: Build self-contained Android APK
         working-directory: android
         run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
