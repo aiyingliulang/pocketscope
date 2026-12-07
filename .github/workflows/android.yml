@@ -14,6 +14,10 @@ on:
         description: HTTPS PocketScope proxy URL override
         type: string
         required: false
+      apk_run_id:
+        description: Reuse the emulator APK from this workflow run ID
+        type: string
+        required: false
       publish_release:
         description: Attach APK to a draft GitHub Release
         type: boolean
@@ -21,9 +25,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
+    if: inputs.apk_run_id == ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -79,7 +85,7 @@ jobs:
 
   emulator:
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.emulator_proxy
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.emulator_proxy && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.apk_run_id != ''))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -90,6 +96,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: pocketscope-android-apk
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.apk_run_id || github.run_id }}
       - name: Download the official Solana Mobile test wallet
         env:
           GH_TOKEN: ${{ github.token }}
@@ -105,11 +113,11 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
-          target: google_apis
+          target: default
           arch: x86_64
-          profile: pixel_7
+          profile: pixel_2
           disable-animations: true
-          emulator-options: -no-window -noaudio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+          emulator-options: -no-window -noaudio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 4096 -cores 4
           script: python3 scripts/android-smoke.py
       - uses: actions/upload-artifact@v4
         if: always()

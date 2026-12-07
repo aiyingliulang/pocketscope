@@ -21,7 +21,7 @@ def tree():
     return ET.fromstring(adb("shell", "cat", "/sdcard/pocketscope-window.xml"))
 
 
-def locate(names, duration=38):
+def locate(names, duration=70):
     cutoff = time.monotonic() + duration
     while time.monotonic() < cutoff:
         try:
@@ -61,12 +61,16 @@ try:
             break
         except OSError:
             time.sleep(0.5)
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    adb("shell", "input", "keyevent", "82")
+    adb("logcat", "-c")
     adb("reverse", "tcp:8787", "tcp:8787")
     adb("install", "fakewallet-v1-release.apk")
     adb("install", "PocketScope.apk")
     adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
-    adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
-
+    startup = adb("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity").decode()
+    (EVIDENCE / "startup.txt").write_text(startup)
+    assert "Status: ok" in startup, startup
     locate(("Data by CoinGecko",))
     locate(("Bitcoin",))
     screenshot("01-markets")
@@ -122,6 +126,9 @@ except BaseException:
         pass
     raise
 finally:
-    (EVIDENCE / "logcat.txt").write_bytes(adb("logcat", "-d", "-t", "1700"))
+    (EVIDENCE / "logcat.txt").write_bytes(adb(
+        "logcat", "-d", "-b", "crash", "-b", "main", "-b", "system",
+        "ReactNativeJS:V", "AndroidRuntime:V", "ActivityTaskManager:I", "PocketScope:V", "*:S",
+    ))
     proxy.terminate()
     proxy.wait(timeout=10)
