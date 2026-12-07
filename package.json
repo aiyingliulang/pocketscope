@@ -1,0 +1,40 @@
+{
+  "name": "pocketscope",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./index.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node --experimental-strip-types --test server/*.test.mjs scripts/*.test.mjs",
+    "proxy": "node server/index.mjs"
+  },
+  "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@solana/kit": "^8.5.0",
+    "@wallet-ui/react-native-kit": "^4.4.1",
+    "expo": "~58.1.1",
+    "expo-background-task": "~58.0.0",
+    "expo-notifications": "~58.1.11",
+    "expo-splash-screen": "~58.0.11",
+    "expo-status-bar": "~58.0.4",
+    "expo-task-manager": "~58.0.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-nitro-modules": "^0.36.5",
+    "react-native-quick-base64": "^3.0.1",
+    "react-native-quick-crypto": "^1.1.6",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "eslint": "^9.25.0",
+    "eslint-config-expo": "~58.0.4",
+    "prettier": "^3.9.6",
+    "typescript": "~6.0.3"
+  }
+}

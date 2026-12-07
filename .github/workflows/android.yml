@@ -1,0 +1,131 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      emulator_proxy:
+        description: Build against the emulator loopback proxy for native QA
+        type: boolean
+        default: false
+      api_base_url:
+        description: HTTPS PocketScope proxy URL override
+        type: string
+        required: false
+      publish_release:
+        description: Attach APK to a draft GitHub Release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: 1
+      EXPO_NO_TELEMETRY: 1
+      EXPO_PUBLIC_API_BASE_URL: ${{ inputs.emulator_proxy && 'http://127.0.0.1:8787' || inputs.api_base_url || vars.POCKETSCOPE_API_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run lint
+      - run: npx expo prebuild --platform android --no-install --clean
+      - name: Build self-contained Android APK
+        working-directory: android
+        run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+      - name: Verify package and signature
+        run: |
+          set -euo pipefail
+          cp android/app/build/outputs/apk/release/app-release.apk PocketScope.apk
+          tools_dir="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f -printf '%h\n' | sort -V | tail -1)"
+          test -x "$tools_dir/apksigner"
+          "$tools_dir/apksigner" verify --verbose --print-certs PocketScope.apk
+          "$tools_dir/aapt" dump badging PocketScope.apk | grep "^package: name='com.aiyingliulang.pocketscope'"
+          unzip -l PocketScope.apk > /tmp/pocketscope-apk-entries
+          grep -F 'assets/index.android.bundle' /tmp/pocketscope-apk-entries
+          sha256sum PocketScope.apk | tee PocketScope.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocketscope-android-apk
+          path: |
+            PocketScope.apk
+            PocketScope.apk.sha256
+          if-no-files-found: error
+
+  emulator:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.emulator_proxy
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: pocketscope-android-apk
+      - name: Download the official Solana Mobile test wallet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download '@solana-mobile/wallet-adapter-mobile@2.3.0' -R solana-mobile/mobile-wallet-adapter -p fakewallet-v1-release.apk
+          echo '550055426683c88aac246bef442bc8a37fe4986dca0b1ef475337dd7be6746e9  fakewallet-v1-release.apk' | sha256sum -c
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify native workflows
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -noaudio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+          script: python3 scripts/android-smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-smoke-evidence
+          path: android-smoke-evidence/
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release && !inputs.emulator_proxy)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pocketscope-android-apk
+      - name: Attach APK to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('phase1-{0}', github.run_number) }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" PocketScope.apk PocketScope.apk.sha256 -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" PocketScope.apk PocketScope.apk.sha256 -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --generate-notes
+          fi

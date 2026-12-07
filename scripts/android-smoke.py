@@ -1,0 +1,125 @@
+from pathlib import Path
+import re
+import subprocess
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+
+PKG = "com.aiyingliulang.pocketscope"
+EVIDENCE = Path("android-smoke-evidence")
+EVIDENCE.mkdir(exist_ok=True)
+MARKER = EVIDENCE / "fixture-price"
+MARKER.write_text("100")
+
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args], timeout=30)
+
+
+def tree():
+    adb("shell", "uiautomator", "dump", "/sdcard/pocketscope-window.xml")
+    return ET.fromstring(adb("shell", "cat", "/sdcard/pocketscope-window.xml"))
+
+
+def locate(names, duration=38):
+    cutoff = time.monotonic() + duration
+    while time.monotonic() < cutoff:
+        try:
+            for node in tree().iter("node"):
+                attrs = node.attrib
+                possibilities = (attrs.get("text"), attrs.get("content-desc"), attrs.get("resource-id", "").split(":id/")[-1])
+                if any(value and any(value == name or value.startswith(name + ",") for name in names) for value in possibilities):
+                    return attrs
+        except (ET.ParseError, subprocess.SubprocessError):
+            pass
+        time.sleep(0.5)
+    raise AssertionError("Could not find " + repr(names))
+
+
+def tap(*names):
+    bounds = locate(names)["bounds"]
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", bounds))
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+
+
+def screenshot(name):
+    (EVIDENCE / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
+
+
+def swipe_up():
+    size = adb("shell", "wm", "size").decode()
+    width, height = map(int, re.findall(r"(\d+)x(\d+)", size)[-1])
+    adb("shell", "input", "swipe", str(width // 2), str(int(height * .78)),
+        str(width // 2), str(int(height * .34)), "350")
+
+
+proxy = subprocess.Popen(["node", "scripts/smoke-proxy.mjs", str(MARKER)])
+try:
+    for _ in range(20):
+        try:
+            urllib.request.urlopen("http://127.0.0.1:8787/health", timeout=1).close()
+            break
+        except OSError:
+            time.sleep(0.5)
+    adb("reverse", "tcp:8787", "tcp:8787")
+    adb("install", "fakewallet-v1-release.apk")
+    adb("install", "PocketScope.apk")
+    adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
+    adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
+
+    locate(("Data by CoinGecko",))
+    locate(("Bitcoin",))
+    screenshot("01-markets")
+    tap("Movers")
+    tap("Losers")
+    locate(("Ethereum",))
+    tap("Wallet")
+    tap("Connect wallet")
+    tap("btn_authorize", "AUTHORIZE", "Authorize")
+    locate(("Wallet connected",))
+    screenshot("02-wallet-connected")
+
+    tap("Sign message")
+    tap("btn_authorize", "AUTHORIZE", "Authorize")
+    locate(("Signature verified",))
+    screenshot("03-signature-verified")
+    print("Real Fake Wallet authorization and Ed25519 message verification passed", flush=True)
+
+    tap("Markets")
+    tap("Bitcoin")
+    locate(("24-hour price history",))
+    screenshot("04-detail")
+    swipe_up()
+    tap("Add to watchlist")
+    locate(("Remove from watchlist",))
+    tap("Watchlist")
+    locate(("Bitcoin",))
+    tap("Bitcoin")
+    swipe_up()
+    tap("Target price in USD")
+    adb("shell", "input", "text", "110")
+    adb("shell", "input", "keyevent", "4")
+    tap("Save alert")
+    locate(("Alert saved. Manage it in Alerts.",))
+    tap("Alerts")
+    locate(("WATCHING",))
+    (EVIDENCE / "jobs-after-save.txt").write_bytes(adb("shell", "dumpsys", "jobscheduler", PKG))
+    MARKER.write_text("120")
+    tap("Check prices now")
+    locate(("TRIGGERED",))
+    screenshot("05-triggered")
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    locate(("BTC reached $110.00",))
+    screenshot("06-notification")
+    print("Watchlist, price crossing, and Android notification passed", flush=True)
+except BaseException:
+    screenshot("failure")
+    try:
+        (EVIDENCE / "last-window.xml").write_bytes(ET.tostring(tree()))
+    except (ET.ParseError, subprocess.SubprocessError):
+        pass
+    raise
+finally:
+    (EVIDENCE / "logcat.txt").write_bytes(adb("logcat", "-d", "-t", "1700"))
+    proxy.terminate()
+    proxy.wait(timeout=10)
