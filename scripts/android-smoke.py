@@ -21,36 +21,52 @@ def tree():
     return ET.fromstring(adb("shell", "cat", "/sdcard/pocketscope-window.xml"))
 
 
-def locate(names, duration=70):
+def bounds(attrs):
+    x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", attrs["bounds"]))
+    if x1 < x2 and y1 < y2:
+        return x1, y1, x2, y2
+
+
+def scroll_detail(nodes):
+    for attrs in nodes:
+        if attrs.get("package") == PKG and attrs.get("scrollable") == "true":
+            viewport = bounds(attrs)
+            if viewport:
+                x1, y1, x2, y2 = viewport
+                x, height = (x1 + x2) // 2, y2 - y1
+                adb("shell", "input", "swipe", str(x), str(y1 + height * 4 // 5),
+                    str(x), str(y1 + height // 5), "350")
+                return True
+    return False
+
+
+def locate(names, duration=70, *, scroll=False):
     cutoff = time.monotonic() + duration
+    remaining_swipes = 4 if scroll else 0
     while time.monotonic() < cutoff:
         try:
-            for node in tree().iter("node"):
-                attrs = node.attrib
+            nodes = [node.attrib for node in tree().iter("node")]
+            for attrs in nodes:
                 possibilities = (attrs.get("text"), attrs.get("content-desc"), attrs.get("resource-id", "").split(":id/")[-1])
                 if any(value and any(value == name or value.startswith(name + ",") for name in names) for value in possibilities):
-                    return attrs
+                    rectangle = bounds(attrs)
+                    if rectangle:
+                        return rectangle
+            if remaining_swipes and scroll_detail(nodes):
+                remaining_swipes -= 1
         except (ET.ParseError, subprocess.SubprocessError):
             pass
         time.sleep(0.5)
     raise AssertionError("Could not find " + repr(names))
 
 
-def tap(*names):
-    bounds = locate(names)["bounds"]
-    x1, y1, x2, y2 = map(int, re.findall(r"\d+", bounds))
+def tap(*names, scroll=False):
+    x1, y1, x2, y2 = locate(names, scroll=scroll)
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
 
 
 def screenshot(name):
     (EVIDENCE / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
-
-
-def swipe_up():
-    size = adb("shell", "wm", "size").decode()
-    width, height = map(int, re.findall(r"(\d+)x(\d+)", size)[-1])
-    adb("shell", "input", "swipe", str(width // 2), str(int(height * .78)),
-        str(width // 2), str(int(height * .34)), "350")
 
 
 proxy = subprocess.Popen(["node", "scripts/smoke-proxy.mjs", str(MARKER)])
@@ -93,18 +109,17 @@ try:
     tap("Bitcoin")
     locate(("24-hour price history",))
     screenshot("04-detail")
-    swipe_up()
-    tap("Add to watchlist")
+    tap("Add to watchlist", scroll=True)
     locate(("Remove from watchlist",))
     tap("Watchlist")
     locate(("Bitcoin",))
     tap("Bitcoin")
-    swipe_up()
-    tap("Target price in USD")
+    locate(("24-hour price history",))
+    tap("Target price in USD", scroll=True)
     adb("shell", "input", "text", "110")
     adb("shell", "input", "keyevent", "4")
-    tap("Save alert")
-    locate(("Alert saved. Manage it in Alerts.",))
+    tap("Save alert", scroll=True)
+    locate(("Alert saved. Manage it in Alerts.",), scroll=True)
     tap("Alerts")
     locate(("WATCHING",))
     jobs = adb("shell", "dumpsys", "jobscheduler", PKG).decode()
