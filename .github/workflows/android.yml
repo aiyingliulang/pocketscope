@@ -118,7 +118,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -noaudio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 4096 -cores 4
-          script: python3 scripts/android-smoke.py
+          script: python3 scripts/record-demo.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
