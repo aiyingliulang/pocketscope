@@ -2,6 +2,23 @@
 
 PocketScope is a native Android market companion for the Long Tail Seeker Mobile Apps track. It brings CoinGecko market data, on-device price alerts, and Solana Mobile wallet approval into one Android app.
 
+## Try it on Android
+
+[Download PocketScope.apk](https://github.com/aiyingliulang/pocketscope/releases/download/judges-20261214/PocketScope.apk) · [SHA-256](https://github.com/aiyingliulang/pocketscope/releases/download/judges-20261214/PocketScope.apk.sha256) · [Download the captioned demo](https://github.com/aiyingliulang/pocketscope/releases/download/judges-20261214/PocketScope.mp4)
+
+This standalone, debug-signed review build runs on ARM64 phones and x86_64 emulators. Its [Tokyo proxy](https://solscope.aiyingliulang.com/pocketscope/health) uses CoinGecko’s public API without a key. Public rate limits apply. If an earlier review APK has a different signing certificate, use a fresh emulator or back up any local data before uninstalling it.
+
+1. Install the APK and a devnet-compatible Android wallet. For the emulator, install Solana Mobile’s [Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/releases/download/%40solana-mobile%2Fwallet-adapter-mobile%402.3.0/fakewallet-v1-release.apk). Use disposable test accounts. Fake Wallet shows **Verification failed** for the review app’s identity during authorization. The later **Signature verified** result checks the wallet’s signed message. Use this build only for devnet testing.
+2. Open **Wallet → Connect wallet** and approve. Tap **Sign message**, approve again and look for **Signature verified**.
+3. Open **Markets → Bitcoin** and add it to the watchlist. Reopen Bitcoin from **Watchlist**, set a USD target and allow notifications. Check **Alerts** for the direction and active target.
+4. Tap **Check prices now** to request an updated quote. The alert fires on a newer qualifying sample. Android may defer background checks.
+
+| Markets | Bitcoin | Wallet proof | Active alert |
+|---|---|---|---|
+| ![Top 100](docs/markets.png) | ![One-day chart](docs/detail.png) | ![Verified devnet signature](docs/proof.png) | ![Saved USD target](docs/alert.png) |
+
+Captured on Android 15 with live data from CoinGecko and Solana Mobile’s Fake Wallet. The demo labels its separate notification test with simulated prices.
+
 ## What you can do
 
 - Browse the top 100 assets by market cap in USD. Movers ranks up to 25 gainers and losers within that universe.
@@ -47,7 +64,7 @@ EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8787 npm run android
 
 The app defaults to a placeholder HTTPS URL when the proxy URL is unset. Set `EXPO_PUBLIC_API_BASE_URL` in an app-only `.env.local` or in the build environment. Android HTTP access is enabled during prebuild for a loopback/emulator proxy configuration. Re-run prebuild after changing between HTTP loopback and HTTPS.
 
-GitHub Actions runs Expo prebuild and Gradle on Ubuntu, then uploads **pocketscope-android-apk** with a standalone ARM64 and x86_64 APK and its SHA-256. The APK uses debug signing for Phase 1. Set the public Actions repository variable `POCKETSCOPE_API_BASE_URL` to the deployed HTTPS endpoint, or enter `api_base_url` when running the workflow manually. Push a `v*` tag or turn on `publish_release` in a manual run to attach both files to a draft release.
+GitHub Actions runs Expo prebuild and Gradle on Ubuntu, then uploads **pocketscope-android-apk** with a standalone ARM64 and x86_64 APK and its SHA-256. The APK uses debug signing for review. Set the public Actions repository variable `POCKETSCOPE_API_BASE_URL` to the deployed HTTPS endpoint, or enter `api_base_url` when running the workflow manually. Push a `v*` tag or turn on `publish_release` in a manual run to attach both files to a draft release.
 
 To test wallet approval, use a compatible Android wallet or install Solana Mobile’s official test wallet with `npx solana-mobile@0.6.0 device install fakewallet`. Open **Wallet → Connect wallet**, approve, and select **Sign message**. Approve again and look for **Signature verified**. The Fake Wallet is for testing and manages its own disposable accounts. For repeatable QA, run the Actions workflow with `emulator_proxy` enabled. It installs both apps, uses deterministic prices from a local proxy, and saves emulator evidence.
 
